@@ -12,8 +12,8 @@ import argparse
 import os
 from typing import Tuple
 
-from src.verification.license import LicenseData, write_license_file
-from src.verification.fingerprint import compute_fingerprint
+from src.verification_core.license import LicenseData, write_license_file
+from src.verification_core.fingerprint import compute_fingerprint
 
 
 def parse_version(s: str) -> Tuple[int, int]:

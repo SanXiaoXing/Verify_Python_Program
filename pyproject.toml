@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "verification"
+version = "0.1.0"
+description = "A license verification system"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "SanXiaoXing", email = "sanxiaoxing@qq.com"}
+]
+maintainers = [
+    {name = "SanXiaoXing", email = "sanxiaoxing@qq.com"}
+]
+keywords = ["license", "verification", "fingerprint", "security"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://sanxiaoxing.cn"
+Repository = "https://github.com/SanXiaoXing/Verify_Python_Program"
+Issues = "https://github.com/SanXiaoXing/Verify_Python_Program/issues"
+
+[project.scripts]
+verification = "main:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.xinglic"]
