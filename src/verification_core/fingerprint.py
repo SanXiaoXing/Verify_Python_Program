@@ -122,4 +122,3 @@ def compute_fingerprint() -> str:
     normalized = "|".join([i.strip().lower() for i in items if i])
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
     return digest
-

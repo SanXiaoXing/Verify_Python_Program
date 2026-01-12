@@ -1,0 +1,98 @@
+"""指纹采集器入口。
+
+功能：
+1. 采集本机指纹（使用 SDK）。
+2. 获取主机名、系统信息方便人工核对。
+3. 导出为 JSON 文件。
+4. 界面友好，防止闪退。
+"""
+
+import sys
+import json
+import socket
+import platform
+import os
+from PyQt5.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QLabel, QPushButton, 
+    QFileDialog, QMessageBox, QTextEdit, QGroupBox
+)
+from PyQt5.QtGui import QFont
+
+# 临时调整 path 以便导入本地未安装的包
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from verification_core.fingerprint import compute_fingerprint
+
+
+class CollectorApp(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("设备指纹采集工具 (Collector)")
+        self.resize(500, 400)
+        self.init_ui()
+        self.collect_info()
+
+    def init_ui(self):
+        layout = QVBoxLayout()
+        
+        # 说明
+        title = QLabel("请将生成的指纹文件发送给管理员")
+        title.setFont(QFont("Microsoft YaHei", 12, QFont.Bold))
+        layout.addWidget(title)
+
+        # 信息展示区域
+        self.info_group = QGroupBox("设备信息")
+        info_layout = QVBoxLayout()
+        self.info_text = QTextEdit()
+        self.info_text.setReadOnly(True)
+        info_layout.addWidget(self.info_text)
+        self.info_group.setLayout(info_layout)
+        layout.addWidget(self.info_group)
+
+        # 按钮
+        self.btn_save = QPushButton("导出指纹文件 (JSON)")
+        self.btn_save.setFixedHeight(40)
+        self.btn_save.clicked.connect(self.save_json)
+        layout.addWidget(self.btn_save)
+
+        self.setLayout(layout)
+
+    def collect_info(self):
+        try:
+            self.fingerprint = compute_fingerprint()
+            self.hostname = socket.gethostname()
+            self.platform_info = platform.platform()
+            
+            display_text = (
+                f"主机名: {self.hostname}\n"
+                f"系统: {self.platform_info}\n"
+                f"指纹: {self.fingerprint}\n"
+            )
+            self.info_text.setText(display_text)
+        except Exception as e:
+            self.info_text.setText(f"获取信息失败: {str(e)}")
+            self.btn_save.setEnabled(False)
+
+    def save_json(self):
+        default_name = f"{self.hostname}_fingerprint.json"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "保存指纹文件", default_name, "JSON Files (*.json)"
+        )
+        if path:
+            data = {
+                "hostname": self.hostname,
+                "platform": self.platform_info,
+                "fingerprint": self.fingerprint
+            }
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=4, ensure_ascii=False)
+                QMessageBox.information(self, "成功", f"文件已保存至:\n{path}")
+            except Exception as e:
+                QMessageBox.critical(self, "错误", f"保存失败:\n{str(e)}")
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = CollectorApp()
+    window.show()
+    sys.exit(app.exec_())

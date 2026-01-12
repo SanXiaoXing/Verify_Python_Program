@@ -5,6 +5,10 @@
 函数注释遵循Google Python风格，便于后续维护与集成。
 """
 
+from typing import Union
+
+# 类型别名，兼容旧版python
+BytesLike = Union[bytes, bytearray]
 
 _VARIANT_BASE64_TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
 _VARIANT_BASE64_DICT = {i: _VARIANT_BASE64_TABLE[i] for i in range(len(_VARIANT_BASE64_TABLE))}
@@ -128,4 +132,3 @@ def decrypt_bytes(key: int, bs: bytes) -> bytes:
 
 # 默认密钥与参考脚本保持一致
 DEFAULT_KEY = 0x787
-

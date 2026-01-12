@@ -178,4 +178,3 @@ def validate_current_machine(license_path: str, key: int = DEFAULT_KEY) -> bool:
         return data.fingerprint == current_fp
     except Exception:
         return False
-
