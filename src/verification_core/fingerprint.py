@@ -7,9 +7,8 @@
 """
 
 import hashlib
-import uuid
 import os
-from typing import List
+from typing import Dict, Optional
 
 try:
     import winreg  # Windows注册表
@@ -26,52 +25,20 @@ def _read_machine_guid() -> str:
     if winreg is None:
         return ""
     try:
-        key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography")
+        access = winreg.KEY_READ
+        if hasattr(winreg, "KEY_WOW64_64KEY"):
+            access |= winreg.KEY_WOW64_64KEY
+        key = winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Cryptography",
+            0,
+            access,
+        )
         value, _ = winreg.QueryValueEx(key, "MachineGuid")
         winreg.CloseKey(key)
         return str(value)
     except Exception:
         return ""
-
-
-def _get_mac_addresses() -> List[str]:
-    """获取本机有效的MAC地址列表。
-
-    Returns:
-        字符串列表，包含若干MAC地址（去除无效与随机值）。
-    """
-    macs: List[str] = []
-    try:
-        for interface in uuid._netbios_getnode() if hasattr(uuid, "_netbios_getnode") else []:
-            pass  # 兼容占位（部分环境）
-    except Exception:
-        pass
-
-    # 使用uuid.getnode获取一个MAC，再尝试通过网络接口枚举补充
-    node = uuid.getnode()
-    if (node >> 40) % 2 == 0:  # 排除随机MAC
-        mac = ":".join([f"{(node >> ele) & 0xFF:02x}" for ele in range(40, -1, -8)])
-        macs.append(mac)
-
-    # 通过ipconfig/all解析补充（仅Windows）
-    try:
-        if os.name == "nt":
-            import subprocess
-            out = subprocess.check_output(["ipconfig", "/all"], encoding="gbk", errors="ignore")
-            for line in out.splitlines():
-                if ":" in line and ("物理地址" in line or "Physical Address" in line):
-                    part = line.split(":", 1)[1].strip()
-                    if part and len(part) >= 17:
-                        macs.append(part[:17].lower().replace("-", ":"))
-    except Exception:
-        pass
-
-    # 去重
-    uniq = []
-    for m in macs:
-        if m and m not in uniq:
-            uniq.append(m)
-    return uniq
 
 
 def _get_volume_serial() -> str:
@@ -90,8 +57,9 @@ def _get_volume_serial() -> str:
         serial = ctypes.c_uint()
         max_comp_len = ctypes.c_uint()
         flags = ctypes.c_uint()
+        system_drive = os.environ.get("SystemDrive", "C:") + "\\"
         res = kernel32.GetVolumeInformationW(
-            ctypes.c_wchar_p("C:\\"),
+            ctypes.c_wchar_p(system_drive),
             vol_name_buf,
             1024,
             ctypes.byref(serial),
@@ -107,18 +75,106 @@ def _get_volume_serial() -> str:
         return ""
 
 
-def compute_fingerprint() -> str:
-    """计算本机指纹。
+def _run_powershell(command: str) -> str:
+    """执行PowerShell命令并返回标准输出。
 
-    将MachineGuid、所有MAC地址、卷序列号拼接后进行SHA256哈希，再输出为十六进制字符串。
+    Args:
+        command: PowerShell命令字符串。
+
+    Returns:
+        命令输出（去除首尾空白），失败返回空字符串。
+    """
+    if os.name != "nt":
+        return ""
+    try:
+        import subprocess
+
+        out = subprocess.check_output(
+            [
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                command,
+            ],
+            encoding="utf-8",
+            errors="ignore",
+        )
+        return (out or "").strip()
+    except Exception:
+        return ""
+
+
+def _get_bios_uuid() -> str:
+    """获取BIOS/系统产品UUID（Windows）。
+
+    Returns:
+        UUID字符串，失败返回空字符串。
+    """
+    # Win32_ComputerSystemProduct.UUID 一般在重启/换网场景稳定
+    uuid_str = _run_powershell("(Get-CimInstance Win32_ComputerSystemProduct).UUID")
+    return uuid_str
+
+
+def get_fingerprint_factors() -> Dict[str, str]:
+    """获取指纹因子（v2，强调持久性，规避易变特征）。
+
+    v2策略：
+    - 仅使用“跨重启、跨网络变化”通常不变的因子
+    - 避免MAC、IP、输入法、软件列表等易变因素
+
+    Returns:
+        因子字典，键为因子名，值为字符串。
+    """
+    factors: Dict[str, str] = {}
+    machine_guid = _read_machine_guid()
+    if machine_guid:
+        factors["machine_guid"] = machine_guid
+
+    bios_uuid = _get_bios_uuid()
+    if bios_uuid and bios_uuid.lower() != "ffffffff-ffff-ffff-ffff-ffffffffffff":
+        factors["bios_uuid"] = bios_uuid
+
+    return factors
+
+
+def get_fingerprint_factors_legacy() -> Dict[str, str]:
+    """获取历史指纹因子（包含卷序列号）。
+
+    Returns:
+        因子字典，键为因子名，值为字符串。
+    """
+    factors = dict(get_fingerprint_factors())
+    volume_serial = _get_volume_serial()
+    if volume_serial:
+        factors["volume_serial_c"] = volume_serial
+    return factors
+
+
+def compute_fingerprint_legacy() -> str:
+    """计算历史指纹（包含卷序列号）。"""
+    return compute_fingerprint_from_factors(get_fingerprint_factors_legacy())
+
+
+def compute_fingerprint_from_factors(factors: Dict[str, str]) -> str:
+    """根据指纹因子计算指纹哈希。
+
+    Args:
+        factors: 指纹因子字典。
 
     Returns:
         指纹的十六进制字符串（长度64）。
     """
-    items: List[str] = []
-    items.append(_read_machine_guid())
-    items.extend(_get_mac_addresses())
-    items.append(_get_volume_serial())
-    normalized = "|".join([i.strip().lower() for i in items if i])
-    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-    return digest
+    items = []
+    for k in sorted(factors.keys()):
+        v = (factors.get(k) or "").strip().lower()
+        if v:
+            items.append(f"{k}={v}")
+    normalized = "|".join(items)
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def compute_fingerprint() -> str:
+    """计算本机指纹（v2，稳定多因子）。"""
+    return compute_fingerprint_from_factors(get_fingerprint_factors())

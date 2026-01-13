@@ -6,15 +6,12 @@
 文件仅保存编码后的授权字符串，便于打包后的exe直接读取验证。
 """
 
-from dataclasses import dataclass
-from typing import Optional
 import os
 
 from .crypto import variant_b64_encode, variant_b64_decode, encrypt_bytes, decrypt_bytes, DEFAULT_KEY
 from .fingerprint import compute_fingerprint
 
 
-@dataclass
 class LicenseData:
     """授权数据结构。
 
@@ -29,14 +26,37 @@ class LicenseData:
         no_plugins: 可选标志位（与参考格式对齐，默认0）。
     """
 
-    license_type: int
-    user_name: str
-    major: int
-    minor: int
-    fingerprint: str
-    seats: int = 1
-    no_games: int = 0
-    no_plugins: int = 0
+    def __init__(
+        self,
+        license_type: int,
+        user_name: str,
+        major: int,
+        minor: int,
+        fingerprint: str,
+        seats: int = 1,
+        no_games: int = 0,
+        no_plugins: int = 0,
+    ):
+        """初始化授权数据。
+
+        Args:
+            license_type: 授权类型（1-专业版，3-教育版，4-个人版）。
+            user_name: 授权用户名称。
+            major: 主版本号。
+            minor: 次版本号。
+            fingerprint: 绑定的机器指纹（hex字符串）。
+            seats: 授权数量（默认1）。
+            no_games: 可选标志位（与参考格式对齐，默认0）。
+            no_plugins: 可选标志位（与参考格式对齐，默认0）。
+        """
+        self.license_type = license_type
+        self.user_name = user_name
+        self.major = major
+        self.minor = minor
+        self.fingerprint = fingerprint
+        self.seats = seats
+        self.no_games = no_games
+        self.no_plugins = no_plugins
 
 
 def _serialize_license(data: LicenseData) -> str:

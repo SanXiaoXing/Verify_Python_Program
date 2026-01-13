@@ -18,9 +18,22 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtGui import QFont
 
-# 临时调整 path 以便导入本地未安装的包
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from verification_core.fingerprint import compute_fingerprint
+def _setup_sdk_import_path() -> None:
+    """设置SDK导入路径，兼容开发环境与PyInstaller打包环境。
+
+    打包后通常没有`src`目录结构，因此通过以下策略定位SDK：
+    - PyInstaller: 优先使用可执行文件所在目录（onefile解压目录由PyInstaller处理导入）
+    - 开发环境: 使用当前文件的上级目录（src）
+    """
+    if getattr(sys, "frozen", False):
+        base_dir = os.path.dirname(sys.executable)
+    else:
+        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    sys.path.insert(0, base_dir)
+
+
+_setup_sdk_import_path()
+from verification_core.fingerprint import compute_fingerprint, get_fingerprint_factors
 
 
 class CollectorApp(QWidget):
@@ -58,14 +71,21 @@ class CollectorApp(QWidget):
 
     def collect_info(self):
         try:
+            self.factors = get_fingerprint_factors()
             self.fingerprint = compute_fingerprint()
             self.hostname = socket.gethostname()
             self.platform_info = platform.platform()
             
+            factor_lines = []
+            for k in sorted(self.factors.keys()):
+                v = str(self.factors[k])
+                factor_lines.append(f"{k}: {v}")
+
             display_text = (
                 f"主机名: {self.hostname}\n"
                 f"系统: {self.platform_info}\n"
                 f"指纹: {self.fingerprint}\n"
+                f"\n指纹因子:\n" + "\n".join(factor_lines) + "\n"
             )
             self.info_text.setText(display_text)
         except Exception as e:
@@ -81,7 +101,8 @@ class CollectorApp(QWidget):
             data = {
                 "hostname": self.hostname,
                 "platform": self.platform_info,
-                "fingerprint": self.fingerprint
+                "fingerprint": self.fingerprint,
+                "factors": self.factors,
             }
             try:
                 with open(path, "w", encoding="utf-8") as f:
