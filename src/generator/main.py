@@ -26,7 +26,8 @@ else:
     base_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(base_dir, "verification_core"))
 
-from verification_core.license import LicenseData, write_license_file
+from src.verification_core.license import LicenseData, write_license_file
+from src.verification_core.fingerprint import compute_fingerprint_from_factors
 
 
 
@@ -102,10 +103,14 @@ class GeneratorApp(QWidget):
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     self.fingerprint = data.get("fingerprint", "")
+                    self.factors = data.get("factors", {}) or {}
                     hostname = data.get("hostname", "Unknown")
                     
+                    if not self.fingerprint and self.factors:
+                        self.fingerprint = self._recompute_fingerprint()
+
                     if not self.fingerprint:
-                        raise ValueError("文件中未找到有效指纹")
+                        raise ValueError("文件中未找到有效指纹或因子")
 
                     self.lbl_fp_info.setText(
                         f"已导入设备: {hostname}\n指纹: {self.fingerprint[:16]}..."
@@ -117,6 +122,17 @@ class GeneratorApp(QWidget):
                 self.btn_gen.setEnabled(False)
                 self.lbl_fp_info.setText("导入失败")
                 self.lbl_fp_info.setStyleSheet("color: red;")
+
+    def _recompute_fingerprint(self) -> str:
+        """根据JSON中的因子重算指纹。
+
+        Returns:
+            指纹哈希字符串。
+        """
+        try:
+            return compute_fingerprint_from_factors(self.factors)
+        except Exception:
+            return ""
 
     def generate_license(self):
         user = self.input_user.text().strip()

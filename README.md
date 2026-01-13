@@ -40,6 +40,27 @@
 2.  点击“导出指纹文件”，保存为 `hostname_fingerprint.json`。
 3.  将该 JSON 文件发送给管理员。
 
+### 打包注意（采集器/生成器找不到 src 的原因）
+
+PyInstaller 打包后运行环境里不会保留你的源码目录结构（通常没有 `src/`），因此：
+- 不要依赖 `from src.xxx import ...`
+- 使用“可执行文件所在目录 + 相对路径”的方式加载本地模块，或把 SDK 作为 package 打进 exe
+
+本项目的采集器已在代码里做了兼容处理：[collector/main.py](file:///c:/Users/SanXiaoXing/Desktop/Code/verification/src/collector/main.py) 会在 frozen 环境下把 `sys.executable` 所在目录加入 `sys.path`，从而正确导入 `verification_core`。
+
+推荐打包命令（Windows）：
+```bash
+C:\Soft\Anaconda\envs\pro3810\python.exe -m pip install pyinstaller
+
+# onefile + windowed
+C:\Soft\Anaconda\envs\pro3810\python.exe -m PyInstaller -F -w src\collector\main.py -n FingerprintCollector ^
+  --add-data "src\verification_core;verification_core"
+```
+
+说明：
+- `--add-data "源路径;目标路径"`：Windows 下使用分号 `;`
+- 目标路径设置为 `verification_core`，这样 exe 旁边就会有同名目录供导入
+
 ### 第三步：生成证书 (管理员)
 
 1.  管理员运行 `LicenseGenerator.exe`。
@@ -80,7 +101,11 @@
 *   **Q: 为什么旧版 exe 打不开？**
     *   A: 旧版程序校验失败后可能直接退出，导致窗口一闪而过。新版 SDK 和示例代码增加了 `input()` 暂停逻辑，确保用户能看到“授权验证失败”的具体提示。
 *   **Q: 更换网络后授权失效？**
-    *   A: 新版指纹算法已移除 MAC 地址依赖，仅使用 `MachineGuid` (注册表) 和 `VolumeSerial` (C盘序列号)，确保断网、换网环境下指纹稳定不变。
+    *   A: 新版指纹算法已移除 MAC 地址依赖，使用更稳定的因子组合（`MachineGuid`、BIOS UUID），确保断网、换网场景下指纹通常不变。
+*   **Q: 为什么重启后设备指纹会变化？**
+    *   A: 这是“易变特征”导致的（如MAC/网卡枚举顺序、网络配置、软件/输入法等）。本项目将指纹因子分为“稳定因子”和“易变因子”，v2只选用稳定因子并在采集JSON中记录因子，保证可复现。
+*   **Q: 指纹易变性如何处理，才能保证持久性？**
+    *   A: 关键策略是“多因子 + 去易变 + 可复现”。采集端导出 `factors`，生成端可基于 `factors` 重算指纹，避免因环境差异导致不一致。
 
 ## 4. 参考
 
