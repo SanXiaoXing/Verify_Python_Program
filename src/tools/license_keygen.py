@@ -37,9 +37,6 @@ def main() -> None:
     parser.add_argument("--user", required=True, help="授权用户名")
     parser.add_argument("--version", required=True, help="版本号，例如1.0")
     parser.add_argument(
-        "--type", type=int, default=1, help="授权类型：1-专业，3-教育，4-个人"
-    )
-    parser.add_argument(
         "--seats", type=int, default=1, help="授权数量，默认1"
     )
     parser.add_argument(
@@ -50,7 +47,6 @@ def main() -> None:
     major, minor = parse_version(args.version)
     fp = compute_fingerprint()
     data = LicenseData(
-        license_type=args.type,
         user_name=args.user,
         major=major,
         minor=minor,
@@ -66,4 +62,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

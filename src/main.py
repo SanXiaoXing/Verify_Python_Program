@@ -11,7 +11,67 @@ else:
 
 # 添加模块路径
 sys.path.insert(0, os.path.join(base_dir, "verification_core"))
-from verification_core.license import validate_current_machine
+from verification_core.license import validate_current_machine_with_version
+
+def _read_version_from_pyproject(pyproject_path: str) -> str:
+    if not os.path.exists(pyproject_path):
+        return ""
+    try:
+        with open(pyproject_path, "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except Exception:
+        return ""
+
+    in_project_section = False
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            in_project_section = line == "[project]"
+            continue
+        if not in_project_section:
+            continue
+        if line.startswith("version"):
+            parts = line.split("=", 1)
+            if len(parts) != 2:
+                continue
+            value = parts[1].strip()
+            if (value.startswith('"') and value.endswith('"')) or (
+                value.startswith("'") and value.endswith("'")
+            ):
+                return value[1:-1].strip()
+            return value
+    return ""
+
+
+def _software_version() -> str:
+    try:
+        from importlib.metadata import version as pkg_version
+
+        v = pkg_version("verification")
+        return v or ""
+    except Exception:
+        pass
+
+    candidates = []
+    if getattr(sys, "frozen", False):
+        exe_dir = os.path.dirname(sys.executable)
+        candidates.extend(
+            [
+                os.path.join(exe_dir, "pyproject.toml"),
+                os.path.abspath(os.path.join(exe_dir, "..", "pyproject.toml")),
+            ]
+        )
+    else:
+        src_dir = os.path.dirname(os.path.abspath(__file__))
+        candidates.append(os.path.abspath(os.path.join(src_dir, "..", "pyproject.toml")))
+
+    for p in candidates:
+        v = _read_version_from_pyproject(p)
+        if v:
+            return v
+    return ""
 
 
 def print_hi(name):
@@ -53,16 +113,18 @@ def _pause_exit(code: int):
 
 if __name__ == "__main__":
     lic_path = _license_path()
+    app_version = _software_version() or "0.0"
     
     # 增加更详细的调试信息（可选）
     print(f"[*] 正在检查授权文件: {lic_path}")
+    print(f"[*] 当前软件版本: {app_version}")
     
     if not os.path.exists(lic_path):
         print(f"[!] 错误: 未找到授权文件")
         print(f"    请将 app.xinglic 放置在: {os.path.dirname(lic_path)}")
         _pause_exit(1)
 
-    if not validate_current_machine(lic_path):
+    if not validate_current_machine_with_version(lic_path, app_version):
         print("[!] 错误: 许可校验失败")
         print("    可能原因: 授权已过期、文件损坏或与当前机器指纹不匹配。")
         print("    请联系管理员重新生成证书。")

@@ -74,10 +74,6 @@ class GeneratorApp(QWidget):
         ver_layout.addWidget(self.input_minor)
         form_layout.addRow("软件版本:", ver_layout)
 
-        self.combo_type = QComboBox()
-        self.combo_type.addItems(["专业版 (Professional)", "教育版 (Educational)", "个人版 (Personal)"])
-        form_layout.addRow("授权类型:", self.combo_type)
-
         self.input_seats = QLineEdit("1")
         form_layout.addRow("授权数量:", self.input_seats)
 
@@ -148,11 +144,7 @@ class GeneratorApp(QWidget):
             QMessageBox.warning(self, "提示", "版本号和数量必须为整数")
             return
 
-        type_map = {0: 1, 1: 3, 2: 4} # Index to Type ID
-        lic_type = type_map[self.combo_type.currentIndex()]
-
         data = LicenseData(
-            license_type=lic_type,
             user_name=user,
             major=major,
             minor=minor,
