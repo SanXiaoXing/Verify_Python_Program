@@ -77,14 +77,14 @@ C:\Soft\Anaconda\envs\pro3810\python.exe -m PyInstaller -F -w src\collector\main
 
 1.  **生成 SDK 包**：
     ```bash
-    cd src/verification_core
-    python setup.py bdist_wheel
+    python -m pip install -U pip build
+    python -m build --wheel
     ```
-    得到 `dist/verification_core-1.0.0-py3-none-any.whl`。
+    得到 `dist/verification-0.2.0-py3-none-any.whl`（版本号以 `pyproject.toml` 为准）。
 
 2.  **安装 SDK**：
     ```bash
-    pip install verification_core-1.0.0-py3-none-any.whl
+    pip install dist/verification-0.2.0-py3-none-any.whl
     ```
 
 3.  **代码调用**：
@@ -112,6 +112,35 @@ C:\Soft\Anaconda\envs\pro3810\python.exe -m PyInstaller -F -w src\collector\main
 pip install -e ".[docs]"
 mkdocs serve
 ```
+
+## 6. 发布 whl 到 GitHub Release
+
+### 方式 A：自动发布（推荐）
+
+项目已内置 GitHub Actions 工作流：当你推送形如 `v0.1.1` 的 tag 时，会自动构建 `dist/*.whl` 与 `dist/*.tar.gz`，并创建对应的 GitHub Release 后上传为附件。
+
+1. 修改版本号：更新 `pyproject.toml` 的 `[project].version`
+2. 打 tag（tag 名建议与版本一致，前缀 `v`）：
+    ```bash
+    git tag v0.2.0
+    git push origin v0.2.0
+    ```
+3. 在 GitHub 仓库的 Releases 页面查看生成的 Release 与附件
+
+工作流配置文件：
+
+- `.github/workflows/release.yml`
+
+### 方式 B：手动上传
+
+1. 本地构建：
+    ```bash
+    python -m pip install -U pip build
+    python -m build
+    ```
+2. 打开 GitHub → Releases → Draft a new release
+3. Upload artifacts：上传 `dist/` 目录下的 `.whl` 和 `.tar.gz`
+4. Publish release
 
 ## 3. 常见问题解决
 
