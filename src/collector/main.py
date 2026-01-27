@@ -16,7 +16,32 @@ from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QLabel, QPushButton, 
     QFileDialog, QMessageBox, QTextEdit, QGroupBox
 )
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtCore import Qt
+from PyQt5.QtSvg import QSvgWidget
+
+
+def _resolve_asset_path(relative_path: str) -> str:
+    if getattr(sys, "frozen", False):
+        base_dir = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    else:
+        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+    candidate = os.path.abspath(os.path.join(base_dir, relative_path))
+    if os.path.exists(candidate):
+        return candidate
+
+    if getattr(sys, "frozen", False):
+        exe_dir = os.path.dirname(sys.executable)
+        candidate = os.path.abspath(os.path.join(exe_dir, relative_path))
+        if os.path.exists(candidate):
+            return candidate
+
+    candidate = os.path.abspath(os.path.join(os.getcwd(), relative_path))
+    if os.path.exists(candidate):
+        return candidate
+
+    return os.path.abspath(os.path.join(base_dir, relative_path))
 
 def _setup_sdk_import_path() -> None:
     """设置SDK导入路径，兼容开发环境与PyInstaller打包环境。
@@ -39,7 +64,10 @@ from verification_core.fingerprint import compute_fingerprint, get_fingerprint_f
 class CollectorApp(QWidget):
     def __init__(self):
         super().__init__()
+        self.icon_path = _resolve_asset_path(os.path.join("assets", "img", "finger.svg"))
         self.setWindowTitle("设备指纹采集工具 (Collector)")
+        if os.path.exists(self.icon_path):
+            self.setWindowIcon(QIcon(self.icon_path))
         self.resize(500, 400)
         self.init_ui()
         self.collect_info()

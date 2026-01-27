@@ -53,8 +53,10 @@ PyInstaller 打包后运行环境里不会保留你的源码目录结构（通�
 C:\Soft\Anaconda\envs\pro3810\python.exe -m pip install pyinstaller
 
 # onefile + windowed
-C:\Soft\Anaconda\envs\pro3810\python.exe -m PyInstaller -F -w src\collector\main.py -n FingerprintCollector ^
-  --add-data "src\verification_core;verification_core"
+C:\Soft\Anaconda\envs\pro3810\python.exe -m PyInstaller -F -w src\collector\main.py -n FingerprintCollector `
+  --add-data "src\verification_core;verification_core" `
+  --add-data "assets;assets" `
+  --hidden-import PyQt5.QtSvg
 ```
 
 说明：
