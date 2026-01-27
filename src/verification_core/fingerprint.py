@@ -8,6 +8,9 @@
 
 import hashlib
 import os
+import platform
+import re
+import subprocess
 from typing import Dict, Optional
 
 try:
@@ -106,6 +109,18 @@ def _run_powershell(command: str) -> str:
         return ""
 
 
+def _run_command(command: list) -> str:
+    try:
+        out = subprocess.check_output(
+            command,
+            encoding="utf-8",
+            errors="ignore",
+        )
+        return (out or "").strip()
+    except Exception:
+        return ""
+
+
 def _get_bios_uuid() -> str:
     """获取BIOS/系统产品UUID（Windows）。
 
@@ -115,6 +130,17 @@ def _get_bios_uuid() -> str:
     # Win32_ComputerSystemProduct.UUID 一般在重启/换网场景稳定
     uuid_str = _run_powershell("(Get-CimInstance Win32_ComputerSystemProduct).UUID")
     return uuid_str
+
+
+def _get_macos_platform_uuid() -> str:
+    """获取macOS的IOPlatformUUID。"""
+    if platform.system() != "Darwin":
+        return ""
+    out = _run_command(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"])
+    if not out:
+        return ""
+    match = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', out)
+    return match.group(1) if match else ""
 
 
 def get_fingerprint_factors() -> Dict[str, str]:
@@ -135,6 +161,10 @@ def get_fingerprint_factors() -> Dict[str, str]:
     bios_uuid = _get_bios_uuid()
     if bios_uuid and bios_uuid.lower() != "ffffffff-ffff-ffff-ffff-ffffffffffff":
         factors["bios_uuid"] = bios_uuid
+
+    mac_platform_uuid = _get_macos_platform_uuid()
+    if mac_platform_uuid:
+        factors["platform_uuid"] = mac_platform_uuid
 
     return factors
 
