@@ -10,3 +10,4 @@ Desktop.ini
 /.vscode
 /.trae
 **/.xinglic
+**/*.egg-info

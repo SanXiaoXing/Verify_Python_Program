@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verification"
-version = "0.1.1"
+version = "0.2.0"
 description = "A license verification system"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -28,6 +28,15 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = []
+
+[project.optional-dependencies]
+docs = [
+    "mkdocs>=1.5",
+    "mkdocs-material>=9.5",
+    "mkdocstrings>=0.25",
+    "mkdocstrings-python>=1.10",
+    "pymdown-extensions>=10.0",
+]
 
 [project.urls]
 Homepage = "https://sanxiaoxing.cn"

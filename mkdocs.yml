@@ -1,0 +1,69 @@
+site_name: Python 项目指纹验证
+site_description: 基于 Python 的项目指纹验证系统，用于校验软件与授权。
+repo_url: https://github.com/SanXiaoXing/Verify_Python_Program
+repo_name: SanXiaoXing/Verify_Python_Program
+
+theme:
+  name: material
+  language: zh
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: 切换到深色模式
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: 切换到浅色模式
+  icon:
+    # 设置网站图标
+    tag:
+      python: fontawesome/brands/python
+      js: fontawesome/brands/js
+      css: fontawesome/brands/css3
+      logo: material/book
+      previous: fontawesome/solid/angle-left
+      next: fontawesome/solid/angle-right
+  features:
+    - navigation.top
+    - navigation.footer
+    - navigation.tabs
+    - navigation.indexes
+    - navigation.sections
+    - content.code.copy
+    - content.tooltips
+plugins:
+  - search
+  - tags:
+      shadow: true
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [ "." ]
+          options:
+            show_source: true
+            show_root_heading: true
+            show_signature: true
+            separate_signature: false
+
+nav:
+  - 首页: index.md
+  - 快速开始:
+      - 安装与运行: getting-started.md
+      - 生成证书: license-generation.md
+      - 集成校验: integration.md
+  - API 参考: api.md
+  - 常见问题: faq.md
+
+markdown_extensions:
+  - toc:
+      permalink: true
+  - admonition
+  - pymdownx.tabbed:
+      alternate_style: true  # 使用替代样式
+  - pymdownx.superfences # 用于代码块
+  - attr_list            # 用于 HTML 属性
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg

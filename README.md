@@ -89,14 +89,29 @@ C:\Soft\Anaconda\envs\pro3810\python.exe -m PyInstaller -F -w src\collector\main
 
 3.  **代码调用**：
     ```python
-    from verification_core.license import validate_current_machine
+    import sys
+    from importlib.metadata import version as pkg_version
+
+    from verification_core import verify
     
-    # 校验同目录下的证书
-    if not validate_current_machine("app.xinglic"):
+    # 从安装包元数据读取“客户软件版本”（来源于客户软件 pyproject.toml 的 [project].version）
+    app_version = pkg_version("verification")
+
+    # 校验同目录下的证书（包含指纹校验 + 版本校验）
+    if not verify("app.xinglic", app_version):
         print("授权验证失败！")
         input("按回车退出...")
         sys.exit(1)
     ```
+
+## 5. 文档（MkDocs）
+
+本项目使用 MkDocs 维护文档，入口位于 `docs/`，配置文件为 `mkdocs.yml`。
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve
+```
 
 ## 3. 常见问题解决
 

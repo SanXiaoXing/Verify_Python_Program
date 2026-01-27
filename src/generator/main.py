@@ -72,7 +72,7 @@ class GeneratorApp(QWidget):
         ver_layout.addWidget(self.input_major)
         ver_layout.addWidget(QLabel("Minor:"))
         ver_layout.addWidget(self.input_minor)
-        form_layout.addRow("软件版本:", ver_layout)
+        form_layout.addRow("证书版本(需>=软件版本):", ver_layout)
 
         self.input_seats = QLineEdit("1")
         form_layout.addRow("授权数量:", self.input_seats)
