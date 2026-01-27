@@ -11,6 +11,7 @@ from verification_core.license import (
     LicenseData,
     validate_current_machine,
     validate_current_machine_with_version,
+    verify,
     write_license_file,
 )
 
@@ -36,6 +37,7 @@ class TestLicenseVersion(unittest.TestCase):
             self.assertTrue(validate_current_machine_with_version(path, "1.5"))
             self.assertTrue(validate_current_machine_with_version(path, (1, 9)))
             self.assertFalse(validate_current_machine_with_version(path, "2.1"))
+            self.assertTrue(verify(path, "1.5"))
         finally:
             os.remove(path)
 

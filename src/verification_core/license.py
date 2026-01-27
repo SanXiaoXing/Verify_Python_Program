@@ -256,3 +256,13 @@ def validate_current_machine_with_version(
     return validate_current_machine(
         license_path, key=key, software_version=software_version
     )
+
+
+def verify(
+    license_path: str,
+    software_version: Optional[Union[str, Tuple[int, int]]] = None,
+    key: int = DEFAULT_KEY,
+) -> bool:
+    return validate_current_machine(
+        license_path, key=key, software_version=software_version
+    )
