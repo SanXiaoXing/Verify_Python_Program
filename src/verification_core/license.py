@@ -7,6 +7,7 @@
 """
 
 import os
+from typing import Optional, Tuple, Union
 
 from .crypto import variant_b64_encode, variant_b64_decode, encrypt_bytes, decrypt_bytes, DEFAULT_KEY
 from .fingerprint import compute_fingerprint
@@ -16,7 +17,6 @@ class LicenseData:
     """授权数据结构。
 
     Attributes:
-        license_type: 授权类型（1-专业版，3-教育版，4-个人版）。
         user_name: 授权用户名称。
         major: 主版本号。
         minor: 次版本号。
@@ -28,7 +28,6 @@ class LicenseData:
 
     def __init__(
         self,
-        license_type: int,
         user_name: str,
         major: int,
         minor: int,
@@ -40,7 +39,6 @@ class LicenseData:
         """初始化授权数据。
 
         Args:
-            license_type: 授权类型（1-专业版，3-教育版，4-个人版）。
             user_name: 授权用户名称。
             major: 主版本号。
             minor: 次版本号。
@@ -49,7 +47,6 @@ class LicenseData:
             no_games: 可选标志位（与参考格式对齐，默认0）。
             no_plugins: 可选标志位（与参考格式对齐，默认0）。
         """
-        self.license_type = license_type
         self.user_name = user_name
         self.major = major
         self.minor = minor
@@ -72,7 +69,7 @@ def _serialize_license(data: LicenseData) -> str:
         授权明文字符串。
     """
     s = "%d#%s|%d%d#%s#%d#%d3%d6%d#%d#%d#%d#" % (
-        data.license_type,
+        1,
         data.user_name,
         data.major,
         data.minor,
@@ -104,7 +101,7 @@ def _deserialize_license(plain: str) -> LicenseData:
     if len(parts) < 8:
         raise ValueError("license format error")
     # parts: [Type, User|MajorMinor, Fingerprint, Seats, Major3Minor6Minor, 0, NoGames, NoPlugins]
-    lic_type = int(parts[0])
+    _ = int(parts[0])
     user_and_version = parts[1]
     fingerprint = parts[2]
     seats = int(parts[3])
@@ -120,7 +117,6 @@ def _deserialize_license(plain: str) -> LicenseData:
     no_games = int(parts[6]) if len(parts) > 6 else 0
     no_plugins = int(parts[7]) if len(parts) > 7 else 0
     return LicenseData(
-        license_type=lic_type,
         user_name=user_name,
         major=major,
         minor=minor,
@@ -178,15 +174,61 @@ def write_license_file(data: LicenseData, path: str) -> None:
         f.write(encoded)
 
 
-def validate_current_machine(license_path: str, key: int = DEFAULT_KEY) -> bool:
-    """校验授权文件是否匹配当前机器。
+def _parse_version_string(s: str) -> Tuple[int, int]:
+    s = (s or "").strip()
+    if not s:
+        return 0, 0
+    parts = s.split(".")
+    major = 0
+    minor = 0
+    try:
+        major = int(parts[0])
+    except Exception:
+        major = 0
+    if len(parts) > 1:
+        try:
+            minor = int(parts[1])
+        except Exception:
+            minor = 0
+    return major, minor
+
+
+def _normalize_software_version(
+    software_version: Union[str, Tuple[int, int], None],
+) -> Tuple[int, int]:
+    if software_version is None:
+        return 0, 0
+    if isinstance(software_version, tuple) and len(software_version) == 2:
+        try:
+            return int(software_version[0]), int(software_version[1])
+        except Exception:
+            return 0, 0
+    if isinstance(software_version, str):
+        return _parse_version_string(software_version)
+    return 0, 0
+
+
+def _license_version_allows_software(
+    license_version: Tuple[int, int], software_version: Tuple[int, int]
+) -> bool:
+    return license_version >= software_version
+
+
+def validate_current_machine(
+    license_path: str,
+    key: int = DEFAULT_KEY,
+    software_version: Optional[Union[str, Tuple[int, int]]] = None,
+) -> bool:
+    """校验授权文件是否匹配当前机器（可选校验版本）。
 
     Args:
         license_path: 授权文件路径。
         key: 加密初始密钥。
+        software_version: 客户软件版本。传入后会进行版本校验；
+            规则：证书版本(major, minor) >= 软件版本(major, minor) 才允许通过。
 
     Returns:
-        当授权存在且绑定指纹与当前机器一致时返回True，否则返回False。
+        当授权存在且绑定指纹与当前机器一致，且版本满足要求时返回True，否则返回False。
     """
     if not os.path.exists(license_path):
         return False
@@ -194,7 +236,23 @@ def validate_current_machine(license_path: str, key: int = DEFAULT_KEY) -> bool:
         with open(license_path, "r", encoding="utf-8") as f:
             content = f.read().strip()
         data = decode_license(content, key=key)
+        if software_version is not None:
+            normalized_software_version = _normalize_software_version(software_version)
+            if not _license_version_allows_software(
+                (int(data.major), int(data.minor)), normalized_software_version
+            ):
+                return False
         current_fp = compute_fingerprint()
         return data.fingerprint == current_fp
     except Exception:
         return False
+
+
+def validate_current_machine_with_version(
+    license_path: str,
+    software_version: Union[str, Tuple[int, int]],
+    key: int = DEFAULT_KEY,
+) -> bool:
+    return validate_current_machine(
+        license_path, key=key, software_version=software_version
+    )

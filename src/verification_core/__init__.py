@@ -9,6 +9,7 @@ from .license import (
     decode_license,
     write_license_file,
     validate_current_machine,
+    validate_current_machine_with_version,
 )
 from .fingerprint import compute_fingerprint
 from .crypto import encrypt_bytes, decrypt_bytes
